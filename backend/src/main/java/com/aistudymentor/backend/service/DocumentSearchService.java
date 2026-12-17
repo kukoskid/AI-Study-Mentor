@@ -74,32 +74,12 @@ public class DocumentSearchService {
                         5
                 );
 
-        // TEMPORARY DEBUG: inspect similarity scores.
-        // Remove these logs after testing.
-        System.out.println("=== RAG SEARCH DEBUG ===");
-        System.out.println("Question: " + question);
-        System.out.println("Candidates: " + results.size());
-
-        for (DocumentSearchResult result : results) {
-            System.out.println(
-                    "Page: " + result.pageNumber()
-                            + " | Similarity: "
-                            + result.similarity()
-            );
-        }
-
         List<DocumentSearchResult> filteredResults =
                 results.stream()
                         .filter(result ->
                                 result.similarity() >= MIN_SIMILARITY
                         )
                         .toList();
-
-        System.out.println(
-                "Results after threshold: "
-                        + filteredResults.size()
-        );
-        System.out.println("========================");
 
         return filteredResults;
     }

@@ -94,6 +94,9 @@ public class PdfTextExtractionService {
                     );
                 }
 
+                if (text.length() > 250_000) {
+                    throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Too much extracted text");
+                }
                 return text.trim();
             }
 

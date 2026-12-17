@@ -84,20 +84,21 @@ public class DocumentController {
             );
         }
 
+        var counts = documentChunkRepository.counts(courseId).stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        DocumentChunkRepository.DocumentCount::getDocumentId,
+                        DocumentChunkRepository.DocumentCount::getTotal));
         return documentRepository
                 .findByCourseIdOrderByCreatedAtDesc(courseId)
                 .stream()
+                .filter(document -> "application/pdf".equals(document.getContentType()))
                 .map(document -> new DocumentListItemResponse(
                         document.getId(),
                         document.getOriginalFilename() != null
                                 ? document.getOriginalFilename()
                                 : document.getTitle(),
                         document.getProcessingStatus().name(),
-                        documentChunkRepository
-                                .findByDocumentIdOrderByChunkIndexAsc(
-                                        document.getId()
-                                )
-                                .size()
+                        counts.getOrDefault(document.getId(), 0L)
                 ))
                 .toList();
     }
@@ -112,9 +113,6 @@ public class DocumentController {
             Authentication authentication
     ) throws IOException {
 
-        System.out.println(">>> DOCUMENT UPLOAD CONTROLLER REACHED");
-        System.out.println(">>> Authentication present: " + (authentication != null));
-        System.out.println(">>> Authentication type: " + (authentication == null ? "null" : authentication.getClass().getSimpleName()));
 
         if (authentication == null
                 || !authentication.isAuthenticated()) {
@@ -153,7 +151,7 @@ public class DocumentController {
 
         String filename = file.getOriginalFilename();
 
-        if (filename == null
+        if (filename == null || filename.length() > 255 || filename.chars().anyMatch(Character::isISOControl)
                 || !filename.toLowerCase(Locale.ROOT)
                 .endsWith(".pdf")) {
             throw new ResponseStatusException(

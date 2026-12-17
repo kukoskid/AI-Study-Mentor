@@ -1,6 +1,5 @@
-
 import { Navigate, Outlet } from 'react-router-dom'
-import { useAuth } from './AuthContext'
+import { useAuth } from './useAuth'
 
 export default function ProtectedRoute() {
   const { user, loading } = useAuth()
@@ -8,7 +7,7 @@ export default function ProtectedRoute() {
   if (loading) {
     return (
       <main className="auth-container">
-        <p>Loading...</p>
+        <progress />
       </main>
     )
   }
@@ -19,4 +18,3 @@ export default function ProtectedRoute() {
 
   return <Outlet />
 }
-

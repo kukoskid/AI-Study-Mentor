@@ -11,7 +11,7 @@ public record CreateStudyMaterialRequest(
         String title,
 
         @NotBlank(message = "Content is required")
-        String content
+        @jakarta.validation.constraints.Size(max = 50000) String content
 
 ) {
 }

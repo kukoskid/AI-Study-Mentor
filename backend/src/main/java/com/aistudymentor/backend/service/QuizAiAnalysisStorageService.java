@@ -38,18 +38,18 @@ public class QuizAiAnalysisStorageService {
     public AiMistakeAnalysisResponse save(AiMistakeAnalysisResponse response) {
         UUID attemptId = response.attemptId();
 
+        QuizAttempt attempt = attemptRepository.findLockedById(attemptId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Quiz attempt not found"
+                ));
+
         Optional<QuizAiAnalysis> existing =
                 analysisRepository.findByAttemptId(attemptId);
 
         if (existing.isPresent()) {
             return toResponse(existing.get());
         }
-
-        QuizAttempt attempt = attemptRepository.findById(attemptId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Quiz attempt not found"
-                ));
 
         QuizAiAnalysis analysis = new QuizAiAnalysis();
         analysis.setAttempt(attempt);

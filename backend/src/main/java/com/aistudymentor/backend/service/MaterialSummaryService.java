@@ -9,7 +9,8 @@ import com.aistudymentor.backend.repository.StudyMaterialRepository;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
@@ -21,14 +22,19 @@ public class MaterialSummaryService {
     private final StudyMaterialRepository materialRepository;
     private final OpenAiService openAiService;
 
+    private final TransactionTemplate read;
+
     public MaterialSummaryService(
             CourseRepository courseRepository,
             StudyMaterialRepository materialRepository,
-            OpenAiService openAiService
+            OpenAiService openAiService,
+            PlatformTransactionManager manager
     ) {
         this.courseRepository = courseRepository;
         this.materialRepository = materialRepository;
         this.openAiService = openAiService;
+        this.read = new TransactionTemplate(manager);
+        this.read.setReadOnly(true);
     }
 
     public MaterialSummaryResponse summarize(
@@ -37,11 +43,11 @@ public class MaterialSummaryService {
             UUID materialId
     ) {
         MaterialData material =
-                loadAuthorizedMaterial(
+                read.execute(status -> loadAuthorizedMaterial(
                         userId,
                         courseId,
                         materialId
-                );
+                ));
 
         String summary = openAiService.summarize(
                 material.title(),
@@ -56,8 +62,7 @@ public class MaterialSummaryService {
         );
     }
 
-    @Transactional(readOnly = true)
-    protected MaterialData loadAuthorizedMaterial(
+    private MaterialData loadAuthorizedMaterial(
             UUID userId,
             UUID courseId,
             UUID materialId

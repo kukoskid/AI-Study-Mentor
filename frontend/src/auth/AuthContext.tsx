@@ -1,76 +1,42 @@
-
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from 'react'
-
+import { useEffect, useState, type ReactNode } from 'react'
 import { apiRequest } from '../api/client'
-
-export type AuthUser = {
-  id: string
-  fullName: string
-  email: string
-  createdAt: string
-}
-
-type AuthContextValue = {
-  user: AuthUser | null
-  loading: boolean
-  refreshUser: () => Promise<void>
-  logout: () => Promise<void>
-}
-
-const AuthContext = createContext<AuthContextValue | undefined>(undefined)
-
+import { AuthContext, type AuthUser } from './useAuth'
+let initial: Promise<AuthUser> | undefined
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
-
-  const refreshUser = useCallback(async () => {
-    try {
-      const currentUser = await apiRequest<AuthUser>('/auth/me')
-      setUser(currentUser)
-    } catch {
-      setUser(null)
-    } finally {
-      setLoading(false)
+  useEffect(() => {
+    let active = true
+    const clear = () => setUser(null)
+    window.addEventListener('session-expired', clear)
+    initial ??= apiRequest<AuthUser>('/auth/me').finally(() => {
+      initial = undefined
+    })
+    initial
+      .then((value) => {
+        if (active) setUser(value)
+      })
+      .catch(() => {
+        if (active) clear()
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+      window.removeEventListener('session-expired', clear)
     }
   }, [])
-
-  useEffect(() => {
-    void refreshUser()
-  }, [refreshUser])
-
-  const logout = useCallback(async () => {
-    await apiRequest<{ message: string }>('/auth/logout', {
-      method: 'POST',
-      csrf: true,
-    })
-
+  async function refreshUser() {
+    setUser(await apiRequest<AuthUser>('/auth/me'))
+  }
+  async function logout() {
+    await apiRequest('/auth/logout', { method: 'POST', csrf: true })
     setUser(null)
-  }, [])
-
+  }
   return (
-    <AuthContext.Provider
-      value={{ user, loading, refreshUser, logout }}
-    >
+    <AuthContext.Provider value={{ user, loading, refreshUser, logout }}>
       {children}
     </AuthContext.Provider>
   )
 }
-
-export function useAuth() {
-  const context = useContext(AuthContext)
-
-  if (!context) {
-    throw new Error('useAuth must be used inside AuthProvider')
-  }
-
-  return context
-}
-
-

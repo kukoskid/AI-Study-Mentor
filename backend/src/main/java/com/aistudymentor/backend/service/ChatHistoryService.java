@@ -14,6 +14,8 @@ import com.aistudymentor.backend.repository.CourseRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.OffsetDateTime;
@@ -31,16 +33,20 @@ public class ChatHistoryService {
     private final CourseRepository courseRepository;
     private final RagTutorService ragTutorService;
 
+    private final TransactionTemplate transactions;
+
     public ChatHistoryService(
             ChatSessionRepository sessionRepository,
             ChatMessageRepository messageRepository,
             CourseRepository courseRepository,
-            RagTutorService ragTutorService
+            RagTutorService ragTutorService,
+            PlatformTransactionManager manager
     ) {
         this.sessionRepository = sessionRepository;
         this.messageRepository = messageRepository;
         this.courseRepository = courseRepository;
         this.ragTutorService = ragTutorService;
+        this.transactions = new TransactionTemplate(manager);
     }
 
     @Transactional
@@ -112,54 +118,49 @@ public class ChatHistoryService {
         sessionRepository.delete(session);
     }
 
-    @Transactional
     public ChatMessageResponse sendMessage(
             UUID userId,
             UUID courseId,
             UUID sessionId,
             String question
     ) {
-        if (question == null || question.isBlank()) {
+        if (question == null || question.length() > 2000 || question.isBlank()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Question cannot be empty"
             );
         }
 
-        ChatSession session =
-                getOwnedSession(userId, courseId, sessionId);
-
         String cleanQuestion = question.trim();
+        List<ChatMessage> previous = transactions.execute(status -> {
+            getOwnedSession(userId, courseId, sessionId);
+            return recentMessages(sessionId);
+        });
+        var history = previous.stream().map(message -> new OpenAiRagService.ConversationTurn(
+                message.getRole(), message.getContent())).toList();
 
-        // Load recent conversation history from this session only.
-        List<ChatMessage> previousMessages =
-                messageRepository.findBySessionIdOrderByCreatedAtAscRoleDescIdAsc(
-                        sessionId
-                );
+        // Model inference can be slow. Do not tie up a connection while waiting.
+        RagTutorResponse answer = ragTutorService.ask(userId, courseId, cleanQuestion, history);
+        return transactions.execute(status -> {
+            ChatSession session = sessionRepository.findLockedByIdAndUserIdAndCourseId(
+                    sessionId, userId, courseId).orElseThrow(() ->
+                    new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat session not found"));
+            if (!messageIds(previous).equals(messageIds(recentMessages(sessionId)))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Conversation changed");
+            }
+            return saveTurn(session, cleanQuestion, answer);
+        });
+    }
 
-        int start = Math.max(0, previousMessages.size() - 8);
+    private List<ChatMessage> recentMessages(UUID sessionId) {
+        return messageRepository.findTop8BySessionIdOrderByCreatedAtDescRoleAscIdDesc(sessionId).reversed();
+    }
 
-        List<OpenAiRagService.ConversationTurn> history =
-                new ArrayList<>();
+    private List<UUID> messageIds(List<ChatMessage> messages) {
+        return messages.stream().map(ChatMessage::getId).toList();
+    }
 
-        for (int i = start; i < previousMessages.size(); i++) {
-            ChatMessage previous = previousMessages.get(i);
-
-            history.add(new OpenAiRagService.ConversationTurn(
-                    previous.getRole(),
-                    previous.getContent()
-            ));
-        }
-
-        // Generate an answer using RAG and conversation history.
-        RagTutorResponse ragResponse =
-                ragTutorService.ask(
-                        userId,
-                        courseId,
-                        cleanQuestion,
-                        history
-                );
-
+    private ChatMessageResponse saveTurn(ChatSession session, String cleanQuestion, RagTutorResponse ragResponse) {
         // Save the student's question.
         ChatMessage userMessage = new ChatMessage();
         userMessage.setSession(session);

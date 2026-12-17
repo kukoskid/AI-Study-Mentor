@@ -26,3 +26,10 @@ coverage/
 
 # Local uploads
 uploads/
+# Local captures and backups
+*.dump
+*.bak*
+backend/*.json
+backend/cookies.txt
+frontend/test-results/
+frontend/playwright-report/

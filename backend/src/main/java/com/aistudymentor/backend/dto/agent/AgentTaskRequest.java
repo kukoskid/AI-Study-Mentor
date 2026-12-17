@@ -9,14 +9,14 @@ public record AgentTaskRequest(
         @NotNull
         AgentTaskType taskType,
 
-        String question,
+        @jakarta.validation.constraints.Size(max = 2000) String question,
 
-        String topicName
+        @jakarta.validation.constraints.Size(max = 255) String topicName
 ) {
 
     public AgentTaskRequest(
             AgentTaskType taskType,
-            String question
+            @jakarta.validation.constraints.Size(max = 2000) String question
     ) {
         this(taskType, question, null);
     }

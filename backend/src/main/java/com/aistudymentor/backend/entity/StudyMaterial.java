@@ -48,6 +48,7 @@ public class StudyMaterial {
             insertable = false,
             updatable = false
     )
+    @org.hibernate.annotations.Generated(event = org.hibernate.generator.EventType.INSERT)
     private OffsetDateTime createdAt;
 
     @Column(
@@ -56,6 +57,7 @@ public class StudyMaterial {
             insertable = false,
             updatable = false
     )
+    @org.hibernate.annotations.Generated(event = org.hibernate.generator.EventType.INSERT)
     private OffsetDateTime updatedAt;
 
     public StudyMaterial() {

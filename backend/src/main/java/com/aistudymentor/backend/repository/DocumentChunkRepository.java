@@ -9,6 +9,17 @@ import java.util.UUID;
 
 public interface DocumentChunkRepository
         extends JpaRepository<DocumentChunk, UUID> {
+    @org.springframework.data.jpa.repository.Query("""
+        select c.document.id as documentId, count(c) as total
+        from DocumentChunk c where c.document.course.id = :courseId group by c.document.id
+        """)
+    List<DocumentCount> counts(UUID courseId);
+
+    interface DocumentCount {
+        UUID getDocumentId();
+        long getTotal();
+    }
+
 
     List<DocumentChunk> findByDocumentIdOrderByChunkIndexAsc(
             UUID documentId

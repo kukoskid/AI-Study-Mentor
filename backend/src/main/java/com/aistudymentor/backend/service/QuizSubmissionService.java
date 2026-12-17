@@ -130,11 +130,28 @@ public class QuizSubmissionService {
             }
         }
 
+        if (request.submissionKey() != null) {
+            // Serialize retries for this owned quiz before inserting a new attempt.
+            quizRepository.findLockedById(quizId).orElseThrow(this::notFound);
+            var previous = attemptRepository.findByUserIdAndQuizIdAndSubmissionKey(
+                    userId, quizId, request.submissionKey());
+            if (previous.isPresent()) {
+                QuizAttempt prior = previous.get();
+                var saved = answerRepository.findByAttemptId(prior.getId());
+                if (saved.size() != questions.size() || saved.stream().anyMatch(a ->
+                        !a.getSelectedAnswerIndex().equals(selectedAnswers.get(a.getQuestion().getId())))) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Submission key reused");
+                }
+                return result(prior, quizId, questions, selectedAnswers);
+            }
+        }
+
         User user = userRepository.findById(userId)
                 .orElseThrow(this::notFound);
 
         QuizAttempt attempt = new QuizAttempt();
         attempt.setQuiz(quiz);
+        attempt.setSubmissionKey(request.submissionKey());
         attempt.setUser(user);
         attempt.setStatus(QuizAttemptStatus.COMPLETED);
         attempt.setTotalQuestions(questions.size());
@@ -153,9 +170,6 @@ public class QuizSubmissionService {
         attempt.setScore(score);
         attemptRepository.save(attempt);
 
-        List<QuizResultResponse.QuestionResult> results =
-                new java.util.ArrayList<>();
-
         for (Question question : questions) {
             int selected = selectedAnswers.get(question.getId());
             boolean correct =
@@ -170,15 +184,6 @@ public class QuizSubmissionService {
 
             answerRepository.save(savedAnswer);
 
-            results.add(new QuizResultResponse.QuestionResult(
-                    question.getId(),
-                    question.getQuestionText(),
-                    List.copyOf(question.getOptions()),
-                    selected,
-                    question.getCorrectAnswerIndex(),
-                    correct,
-                    question.getExplanation()
-            ));
         }
 
         UUID courseId;
@@ -194,6 +199,31 @@ public class QuizSubmissionService {
         // Ensure the new answers are written before recalculating mastery.
         answerRepository.flush();
         topicMasteryService.recalculate(userId, courseId);
+
+        return result(attempt, quizId, questions, selectedAnswers);
+    }
+
+    private QuizResultResponse result(QuizAttempt attempt, UUID quizId,
+                                      List<Question> questions, Map<UUID, Integer> selectedAnswers) {
+        int score = attempt.getScore();
+        List<QuizResultResponse.QuestionResult> results =
+                new java.util.ArrayList<>();
+
+        for (Question question : questions) {
+            int selected = selectedAnswers.get(question.getId());
+            boolean correct =
+                    selected == question.getCorrectAnswerIndex();
+
+            results.add(new QuizResultResponse.QuestionResult(
+                    question.getId(),
+                    question.getQuestionText(),
+                    List.copyOf(question.getOptions()),
+                    selected,
+                    question.getCorrectAnswerIndex(),
+                    correct,
+                    question.getExplanation()
+            ));
+        }
 
         double percentage =
                 (score * 100.0) / questions.size();

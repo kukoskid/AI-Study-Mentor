@@ -100,43 +100,7 @@ public class QuizService {
             quiz.setMaterial(studyMaterial);
             quiz.setTitle(material.title());
 
-            quizRepository.save(quiz);
-
-            for (int i = 0; i < questions.size(); i++) {
-                QuizQuestionResponse generated = questions.get(i);
-
-                Question question = new Question();
-                question.setQuiz(quiz);
-                question.setQuestionIndex(i);
-                question.setQuestionText(generated.question());
-                question.setOptions(generated.options());
-                question.setCorrectAnswerIndex(
-                        generated.correctAnswerIndex()
-                );
-                question.setExplanation(generated.explanation());
-                question.setTopicName(generated.topicName());
-
-                questionRepository.save(question);
-            }
-
-            List<QuizPublicQuestionResponse> publicQuestions =
-                    questionRepository
-                            .findByQuizIdOrderByQuestionIndexAsc(quiz.getId())
-                            .stream()
-                            .map(question -> new QuizPublicQuestionResponse(
-                                    question.getId(),
-                                    question.getQuestionText(),
-                                    List.copyOf(question.getOptions())
-                            ))
-                            .toList();
-
-            return new QuizResponse(
-                    quiz.getId(),
-                    materialId,
-                    courseId,
-                    material.title(),
-                    publicQuestions
-            );
+            return saveQuiz(quiz, materialId, courseId, questions);
         });
 
         if (response == null) {
@@ -175,28 +139,16 @@ public class QuizService {
                     .filter(text -> text != null && !text.isBlank())
                     .toList();
 
-            StringBuilder content = new StringBuilder();
-            int maxCharacters = 20000;
+            String content = sample(String.join("\n", validChunks), 20000);
 
-            // Select complete chunks distributed across the PDF.
-            for (int i = 0; i < validChunks.size(); i++) {
-                String text = validChunks.get(i);
-
-                if (content.length() + text.length() + 1 > maxCharacters) {
-                    continue;
-                }
-
-                content.append(text).append("\\n");
-            }
-
-            if (content.toString().isBlank()) {
+            if (content.isBlank()) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "PDF document has no indexed text"
                 );
             }
 
-            return new MaterialData(document.getTitle(), content.toString());
+            return new MaterialData(document.getTitle(), content);
         });
 
         if (pdf == null) {
@@ -224,41 +176,7 @@ public class QuizService {
             Quiz quiz = new Quiz();
             quiz.setDocument(document);
             quiz.setTitle(pdf.title());
-            quizRepository.save(quiz);
-
-            for (int i = 0; i < questions.size(); i++) {
-                QuizQuestionResponse generated = questions.get(i);
-
-                Question question = new Question();
-                question.setQuiz(quiz);
-                question.setQuestionIndex(i);
-                question.setQuestionText(generated.question());
-                question.setOptions(generated.options());
-                question.setCorrectAnswerIndex(generated.correctAnswerIndex());
-                question.setExplanation(generated.explanation());
-                question.setTopicName(generated.topicName());
-
-                questionRepository.save(question);
-            }
-
-            List<QuizPublicQuestionResponse> publicQuestions =
-                    questionRepository
-                            .findByQuizIdOrderByQuestionIndexAsc(quiz.getId())
-                            .stream()
-                            .map(question -> new QuizPublicQuestionResponse(
-                                    question.getId(),
-                                    question.getQuestionText(),
-                                    List.copyOf(question.getOptions())
-                            ))
-                            .toList();
-
-            return new QuizResponse(
-                    quiz.getId(),
-                    null,
-                    courseId,
-                    pdf.title(),
-                    publicQuestions
-            );
+            return saveQuiz(quiz, null, courseId, questions);
         });
 
         if (response == null) {
@@ -323,7 +241,11 @@ public class QuizService {
                 for (DocumentChunk chunk : chunks) {
                     if (chunk.getContent() != null
                             && !chunk.getContent().isBlank()) {
-                        text.append(chunk.getContent()).append("\\n");
+                        String chunkText = chunk.getContent();
+                        if (topicName == null || chunkText.toLowerCase(java.util.Locale.ROOT)
+                                .contains(topicName.toLowerCase(java.util.Locale.ROOT))) {
+                            text.append(chunkText).append("\n");
+                        }
                     }
                 }
 
@@ -335,7 +257,7 @@ public class QuizService {
             if (documentTexts.isEmpty()) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
-                        "Course has no indexed PDF content"
+                        "No matching course content"
                 );
             }
 
@@ -360,7 +282,7 @@ public class QuizService {
                     break;
                 }
 
-                String header = "\\nPDF: " + document.getTitle() + "\\n";
+                String header = "\nSource: " + document.getTitle() + "\n";
 
                 if (header.length() >= remaining) {
                     break;
@@ -373,11 +295,11 @@ public class QuizService {
                         Math.min(perDocument, maxCharacters - combined.length())
                 );
 
-                combined.append(text, 0, limit);
+                combined.append(sample(text, limit));
             }
 
             return new MaterialData(
-                    "Финален квиз - " + course.getTitle(),
+                    (StudyLanguage.english() ? "Course quiz - " : "Финален квиз - ") + course.getTitle(),
                     combined.toString()
             );
         });
@@ -409,43 +331,7 @@ public class QuizService {
             Quiz quiz = new Quiz();
             quiz.setCourse(course);
             quiz.setTitle(courseData.title());
-            quizRepository.save(quiz);
-
-            for (int i = 0; i < questions.size(); i++) {
-                QuizQuestionResponse generated = questions.get(i);
-
-                Question question = new Question();
-                question.setQuiz(quiz);
-                question.setQuestionIndex(i);
-                question.setQuestionText(generated.question());
-                question.setOptions(generated.options());
-                question.setCorrectAnswerIndex(
-                        generated.correctAnswerIndex()
-                );
-                question.setExplanation(generated.explanation());
-                question.setTopicName(generated.topicName());
-
-                questionRepository.save(question);
-            }
-
-            List<QuizPublicQuestionResponse> publicQuestions =
-                    questionRepository
-                            .findByQuizIdOrderByQuestionIndexAsc(quiz.getId())
-                            .stream()
-                            .map(question -> new QuizPublicQuestionResponse(
-                                    question.getId(),
-                                    question.getQuestionText(),
-                                    List.copyOf(question.getOptions())
-                            ))
-                            .toList();
-
-            return new QuizResponse(
-                    quiz.getId(),
-                    null,
-                    courseId,
-                    courseData.title(),
-                    publicQuestions
-            );
+            return saveQuiz(quiz, null, courseId, questions);
         });
 
         if (response == null) {
@@ -455,6 +341,60 @@ public class QuizService {
         }
 
         return response;
+    }
+
+    private QuizResponse saveQuiz(Quiz quiz, UUID materialId, UUID courseId,
+                                  List<QuizQuestionResponse> questions) {
+        quizRepository.save(quiz);
+
+        for (int i = 0; i < questions.size(); i++) {
+            QuizQuestionResponse generated = questions.get(i);
+
+            Question question = new Question();
+            question.setQuiz(quiz);
+            question.setQuestionIndex(i);
+            question.setQuestionText(generated.question());
+            question.setOptions(generated.options());
+            question.setCorrectAnswerIndex(
+                    generated.correctAnswerIndex()
+            );
+            question.setExplanation(generated.explanation());
+            question.setTopicName(generated.topicName());
+
+            questionRepository.save(question);
+        }
+
+        List<QuizPublicQuestionResponse> publicQuestions =
+                questionRepository
+                        .findByQuizIdOrderByQuestionIndexAsc(quiz.getId())
+                        .stream()
+                        .map(question -> new QuizPublicQuestionResponse(
+                                question.getId(),
+                                question.getQuestionText(),
+                                List.copyOf(question.getOptions())
+                        ))
+                        .toList();
+
+        return new QuizResponse(
+                quiz.getId(),
+                materialId,
+                courseId,
+                quiz.getTitle(),
+                publicQuestions
+        );
+    }
+
+    // Sample evenly across a long source, including the final section.
+    static String sample(String content, int budget) {
+        if (content.length() <= budget) return content;
+        if (budget < 100) return content.substring(0, budget);
+        int width = budget / 5 - 1;
+        StringBuilder sample = new StringBuilder(budget);
+        for (int i = 0; i < 5; i++) {
+            int start = (int) ((long) (content.length() - width) * i / 4);
+            sample.append(content, start, start + width).append('\n');
+        }
+        return sample.toString();
     }
 
     private MaterialData loadAuthorizedMaterial(

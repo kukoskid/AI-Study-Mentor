@@ -19,7 +19,7 @@ public class AgentIntentClassifier {
         if (containsAny(
                 text,
                 "план за учење",
-                "план за учење",
+                "study schedule",
                 "study plan",
                 "raspored za ucenje",
                 "plan za ucenje"
@@ -45,7 +45,10 @@ public class AgentIntentClassifier {
                 "што да учам",
                 "препораки",
                 "слаби теми",
-                "recommendations",
+                "recommend",
+                "weak topics",
+                "what should i study",
+                "what should i review",
                 "sto da ucam",
                 "sto treba da povtoram"
         )) {

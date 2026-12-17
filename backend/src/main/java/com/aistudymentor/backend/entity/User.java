@@ -22,6 +22,7 @@ public class User {
     private String fullName;
 
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
+    @org.hibernate.annotations.Generated(event = org.hibernate.generator.EventType.INSERT)
     private OffsetDateTime createdAt;
 
     @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)

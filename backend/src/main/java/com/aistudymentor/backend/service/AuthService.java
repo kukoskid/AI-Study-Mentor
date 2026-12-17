@@ -41,8 +41,12 @@ public class AuthService {
                 .trim()
                 .toLowerCase(Locale.ROOT);
 
+        if (request.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Password too long");
+        }
         if (userRepository.existsByEmail(email)) {
-            throw new IllegalArgumentException(
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
                     "Email is already registered"
             );
         }
@@ -79,7 +83,8 @@ public class AuthService {
                         )
                 );
 
-        if (!passwordEncoder.matches(
+        if (request.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72
+                || !passwordEncoder.matches(
                 request.password(),
                 user.getPasswordHash()
         )) {

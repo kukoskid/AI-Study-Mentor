@@ -12,6 +12,11 @@ import java.util.UUID;
 
 public interface QuizAttemptRepository
         extends JpaRepository<QuizAttempt, UUID> {
+    java.util.Optional<QuizAttempt> findByUserIdAndQuizIdAndSubmissionKey(
+            UUID userId, UUID quizId, UUID submissionKey);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    java.util.Optional<QuizAttempt> findLockedById(UUID id);
 
     List<QuizAttempt> findByUserIdOrderByStartedAtDesc(
             UUID userId

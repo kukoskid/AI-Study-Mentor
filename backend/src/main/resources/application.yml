@@ -6,7 +6,7 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5433/ai_study_mentor
     username: ${DB_USERNAME:mentor}
-    password: ${DB_PASSWORD:mentor_dev_password}
+    password: ${DB_PASSWORD:}
     driver-class-name: org.postgresql.Driver
 
   servlet:
@@ -17,7 +17,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
         format_sql: true
@@ -28,6 +28,7 @@ spring:
     locations: classpath:db/migration
 
 server:
+  address: 127.0.0.1
   port: 8080
 
 app:
@@ -46,3 +47,9 @@ openai:
   api-key: ${OPENAI_API_KEY:}
   model: ${OPENAI_MODEL:gpt-4.1-mini}
   embedding-model: ${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}
+
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:false}

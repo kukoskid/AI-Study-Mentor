@@ -65,13 +65,10 @@ public class SecurityConfig {
                 )
 
                 .exceptionHandling(exceptions -> exceptions
-                        .authenticationEntryPoint(
-                                (request, response, authException) ->
-                                        response.sendError(
-                                                HttpStatus.UNAUTHORIZED.value(),
-                                                "Unauthorized"
-                                        )
-                        )
+                        .authenticationEntryPoint((request, response, failure) ->
+                                reject(response, HttpStatus.UNAUTHORIZED))
+                        .accessDeniedHandler((request, response, failure) ->
+                                reject(response, HttpStatus.FORBIDDEN))
                 )
 
                 .authorizeHttpRequests(auth -> auth
@@ -113,5 +110,14 @@ public class SecurityConfig {
                 );
 
         return http.build();
+    }
+
+    private static void reject(jakarta.servlet.http.HttpServletResponse response,
+                               HttpStatus status) throws java.io.IOException {
+        response.setStatus(status.value());
+        response.setContentType("application/problem+json");
+        response.getWriter().write("""
+                {"status":%d,"title":"%s"}
+                """.formatted(status.value(), status.getReasonPhrase()));
     }
 }

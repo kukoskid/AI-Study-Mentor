@@ -32,6 +32,9 @@ public class AuthController {
     @Value("${app.cookies.secure:false}")
     private boolean secureCookies;
 
+    @Value("${app.jwt.access-token-minutes}")
+    private long accessMinutes;
+
     public AuthController(
             AuthService authService,
             RefreshTokenService refreshTokenService
@@ -131,7 +134,7 @@ public class AuthController {
                 .secure(secureCookies)
                 .sameSite("Lax")
                 .path("/api")
-                .maxAge(Duration.ofMinutes(15))
+                .maxAge(Duration.ofMinutes(accessMinutes))
                 .build();
 
         ResponseCookie refreshCookie = ResponseCookie

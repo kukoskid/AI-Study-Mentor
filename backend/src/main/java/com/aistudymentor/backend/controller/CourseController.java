@@ -30,6 +30,13 @@ public class CourseController {
         return courseService.getCoursesByUser(userId);
     }
 
+    @PutMapping("/{courseId}")
+    public CourseResponse update(@AuthenticationPrincipal UUID userId,
+                                 @PathVariable UUID courseId,
+                                 @Valid @RequestBody CreateCourseRequest request) {
+        return courseService.update(userId, courseId, request);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CourseResponse createCourse(

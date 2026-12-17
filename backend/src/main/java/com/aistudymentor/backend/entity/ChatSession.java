@@ -24,6 +24,7 @@ public class ChatSession {
     private String title = "Нов разговор";
 
     @Column(name = "created_at", insertable = false, updatable = false)
+    @org.hibernate.annotations.Generated(event = org.hibernate.generator.EventType.INSERT)
     private OffsetDateTime createdAt;
 
     @Column(name = "updated_at", insertable = false)

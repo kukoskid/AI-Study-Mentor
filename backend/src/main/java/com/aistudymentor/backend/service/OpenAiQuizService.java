@@ -81,7 +81,7 @@ public class OpenAiQuizService {
         List<QuizQuestionResponse> questions = new ArrayList<>();
 
         for (int i = 0; i < QUESTION_COUNT; i++) {
-            String questionContent = selectQuestionContent(content, i);
+            String questionContent = selectedTopic == null ? selectQuestionContent(content, i) : content;
 
             QuizQuestionResponse generated = generateOneQuestion(
                     title,
@@ -90,9 +90,7 @@ public class OpenAiQuizService {
                     selectedTopic
             );
             questions.add(generated);
-            System.out.println(
-                    "QUIZ: Generated question " + (i + 1) + "/" + QUESTION_COUNT
-            );
+
         }
 
         return List.copyOf(questions);
@@ -284,6 +282,12 @@ public class OpenAiQuizService {
                 options.add(option.asText().trim());
             }
 
+            if (topicName.length() > 255 || explanation.length() > 4000 || question.length() > 2000
+                    || options.stream().anyMatch(option -> option.length() > 1000)
+                    || options.stream().map(o -> o.toLowerCase(java.util.Locale.ROOT)).distinct().count() != 4) {
+                throw aiError();
+            }
+
             JsonNode indexNode = questionNode.path("correctAnswerIndex");
             if (!indexNode.isIntegralNumber()
                     || !indexNode.canConvertToInt()) {
@@ -300,7 +304,7 @@ public class OpenAiQuizService {
                     List.copyOf(options),
                     correctIndex,
                     explanation,
-                    topicName
+                    selectedTopic == null ? topicName : selectedTopic
             );
 
         } catch (ResponseStatusException e) {

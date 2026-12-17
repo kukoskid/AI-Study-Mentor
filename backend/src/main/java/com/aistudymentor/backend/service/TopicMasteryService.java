@@ -40,8 +40,9 @@ public class TopicMasteryService {
     public void recalculate(UUID userId, UUID courseId) {
 
         User user = userRepository.findById(userId).orElseThrow();
-        Course course = courseRepository.findById(courseId).orElseThrow();
+        Course course = courseRepository.findLockedById(courseId).orElseThrow();
 
+        Map<String, OffsetDateTime> latest = new HashMap<>();
         Map<String, int[]> statistics = new HashMap<>();
 
         for (QuizAttempt attempt : attemptRepository.findCourseHistory(
@@ -57,6 +58,8 @@ public class TopicMasteryService {
                 }
 
                 topic = topic.trim();
+                // History is ordered newest first.
+                latest.putIfAbsent(topic, attempt.getSubmittedAt());
 
                 int[] counts = statistics.computeIfAbsent(
                         topic, ignored -> new int[2]);
@@ -92,7 +95,7 @@ public class TopicMasteryService {
 
             mastery.setMasteryScore(score);
             mastery.setAssessmentCount(total);
-            mastery.setLastAssessedAt(OffsetDateTime.now());
+            mastery.setLastAssessedAt(latest.get(topic) == null ? OffsetDateTime.now() : latest.get(topic));
 
             masteryRepository.save(mastery);
         }

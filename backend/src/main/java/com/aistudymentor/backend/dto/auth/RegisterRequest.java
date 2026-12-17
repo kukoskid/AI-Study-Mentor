@@ -12,7 +12,7 @@ public record RegisterRequest(
 
         @NotBlank(message = "Email is required")
         @Email(message = "Invalid email format")
-        String email,
+        @jakarta.validation.constraints.Size(max = 255) String email,
 
         @NotBlank(message = "Password is required")
         @Size(min = 8, max = 72,

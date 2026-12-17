@@ -33,6 +33,7 @@ public class ChatMessage {
     private List<Map<String, Object>> sources = new ArrayList<>();
 
     @Column(name = "created_at", insertable = false, updatable = false)
+    @org.hibernate.annotations.Generated(event = org.hibernate.generator.EventType.INSERT)
     private OffsetDateTime createdAt;
 
     public UUID getId() { return id; }

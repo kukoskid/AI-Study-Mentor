@@ -49,6 +49,7 @@ public class PdfPageTextExtractionService {
             PDFTextStripper stripper = new PDFTextStripper();
             List<PdfPage> pages = new ArrayList<>();
 
+            int characters = 0;
             for (int page = 1; page <= pageCount; page++) {
 
                 stripper.setStartPage(page);
@@ -56,6 +57,11 @@ public class PdfPageTextExtractionService {
 
                 String text = stripper.getText(document);
 
+                characters += text == null ? 0 : text.length();
+                if (characters > 250_000) {
+                    throw new ResponseStatusException(
+                            org.springframework.http.HttpStatus.PAYLOAD_TOO_LARGE, "Too much extracted text");
+                }
                 pages.add(new PdfPage(
                         page,
                         text == null ? "" : text.trim()

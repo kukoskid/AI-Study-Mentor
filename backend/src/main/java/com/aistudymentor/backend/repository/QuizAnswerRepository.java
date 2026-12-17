@@ -9,6 +9,7 @@ import java.util.UUID;
 
 public interface QuizAnswerRepository
         extends JpaRepository<QuizAnswer, UUID> {
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "question")
 
     List<QuizAnswer> findByAttemptId(
             UUID attemptId

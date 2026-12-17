@@ -7,10 +7,10 @@ public record LoginRequest(
 
         @NotBlank(message = "Email is required")
         @Email(message = "Invalid email format")
-        String email,
+        @jakarta.validation.constraints.Size(max = 255) String email,
 
         @NotBlank(message = "Password is required")
-        String password
+        @jakarta.validation.constraints.Size(max = 72) String password
 
 ) {
 }

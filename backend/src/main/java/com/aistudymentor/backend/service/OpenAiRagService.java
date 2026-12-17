@@ -42,7 +42,7 @@ public class OpenAiRagService {
             ObjectMapper objectMapper,
             @Value("${ollama.base-url:http://localhost:11434}")
             String baseUrl,
-            @Value("${ollama.chat-model:llama3.2:3b}")
+            @Value("${ollama.chat-model:qwen2.5:7b}")
             String model
     ) {
         this.restClient = restClientBuilder
@@ -230,7 +230,7 @@ public class OpenAiRagService {
                     .asText("")
                     .trim();
 
-            if (answer.isBlank()) {
+            if (!root.path("message").path("content").isTextual() || answer.isBlank() || answer.length() > 12000) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_GATEWAY,
                         "Ollama returned an empty answer"

@@ -8,6 +8,7 @@ import java.util.UUID;
 
 public interface ChatMessageRepository
         extends JpaRepository<ChatMessage, UUID> {
+    List<ChatMessage> findTop8BySessionIdOrderByCreatedAtDescRoleAscIdDesc(UUID sessionId);
 
     List<ChatMessage> findBySessionIdOrderByCreatedAtAscRoleDescIdAsc(
             UUID sessionId

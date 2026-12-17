@@ -1,8 +1,7 @@
-
 import { useTranslation } from 'react-i18next'
 
 export default function LanguageSwitcher() {
-  const { i18n } = useTranslation()
+  const { i18n, t } = useTranslation()
 
   function changeLanguage(language: 'mk' | 'en') {
     void i18n.changeLanguage(language)
@@ -13,14 +12,14 @@ export default function LanguageSwitcher() {
   const currentLanguage = i18n.resolvedLanguage ?? i18n.language
 
   return (
-    <div className="language-switcher" aria-label="Language selection">
+    <div className="language-switcher" role="group" aria-label={t('language')}>
       <button
         type="button"
         className={currentLanguage === 'mk' ? 'active' : ''}
         onClick={() => changeLanguage('mk')}
         aria-pressed={currentLanguage === 'mk'}
       >
-        🇲🇰 MK
+        MK
       </button>
       <button
         type="button"
@@ -28,9 +27,8 @@ export default function LanguageSwitcher() {
         onClick={() => changeLanguage('en')}
         aria-pressed={currentLanguage === 'en'}
       >
-        🇬🇧 EN
+        EN
       </button>
     </div>
   )
 }
-

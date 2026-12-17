@@ -12,6 +12,8 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
+import java.util.List;
+import java.util.ArrayList;
 
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 
@@ -29,7 +31,7 @@ public class OpenAiEmbeddingService {
             ObjectMapper objectMapper,
             @Value("${ollama.base-url:http://localhost:11434}")
             String baseUrl,
-            @Value("${ollama.embedding-model:nomic-embed-text}")
+            @Value("${ollama.embedding-model:bge-m3}")
             String model
     ) {
         this.restClient = restClientBuilder
@@ -48,58 +50,35 @@ public class OpenAiEmbeddingService {
             );
         }
 
+        return embedBatch(List.of(text)).getFirst();
+    }
+
+    public List<float[]> embedBatch(List<String> texts) {
+        if (texts.isEmpty() || texts.size() > 8) {
+            throw new IllegalArgumentException("Expected one to eight inputs");
+        }
         try {
             String response = restClient.post()
                     .uri("/api/embed")
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of(
                             "model", model,
-                            "input", text
+                            "input", texts
                     ))
                     .retrieve()
                     .body(String.class);
 
             JsonNode root = objectMapper.readTree(response);
 
-            JsonNode embeddingNode = root
-                    .path("embeddings")
-                    .path(0);
-
-            if (!embeddingNode.isArray()
-                    || embeddingNode.size() != DIMENSIONS) {
-                throw new ResponseStatusException(
-                        BAD_GATEWAY,
-                        "Invalid embedding response from Ollama"
-                );
+            JsonNode embeddings = root.path("embeddings");
+            if (!embeddings.isArray() || embeddings.size() != texts.size()) {
+                throw new ResponseStatusException(BAD_GATEWAY, "Embedding count mismatch");
             }
-
-            float[] vector = new float[DIMENSIONS];
-
-            for (int i = 0; i < DIMENSIONS; i++) {
-
-                JsonNode value = embeddingNode.get(i);
-
-                if (!value.isNumber()) {
-                    throw new ResponseStatusException(
-                            BAD_GATEWAY,
-                            "Embedding contains a non-numeric value"
-                    );
-                }
-
-                float number = value.floatValue();
-
-                if (!Float.isFinite(number)) {
-                    throw new ResponseStatusException(
-                            BAD_GATEWAY,
-                            "Embedding contains an invalid number"
-                    );
-                }
-
-                vector[i] = number;
+            List<float[]> result = new ArrayList<>();
+            for (JsonNode embedding : embeddings) {
+                result.add(readVector(embedding));
             }
-
-            return vector;
-
+            return result;
         } catch (ResponseStatusException e) {
             throw e;
 
@@ -117,5 +96,42 @@ public class OpenAiEmbeddingService {
                     e
             );
         }
+    }
+
+    private float[] readVector(JsonNode embeddingNode) {
+        if (!embeddingNode.isArray()
+                || embeddingNode.size() != DIMENSIONS) {
+            throw new ResponseStatusException(
+                    BAD_GATEWAY,
+                    "Invalid embedding response from Ollama"
+            );
+        }
+
+        float[] vector = new float[DIMENSIONS];
+
+        for (int i = 0; i < DIMENSIONS; i++) {
+
+            JsonNode value = embeddingNode.get(i);
+
+            if (!value.isNumber()) {
+                throw new ResponseStatusException(
+                        BAD_GATEWAY,
+                        "Embedding contains a non-numeric value"
+                );
+            }
+
+            float number = value.floatValue();
+
+            if (!Float.isFinite(number)) {
+                throw new ResponseStatusException(
+                        BAD_GATEWAY,
+                        "Embedding contains an invalid number"
+                );
+            }
+
+            vector[i] = number;
+        }
+
+        return vector;
     }
 }

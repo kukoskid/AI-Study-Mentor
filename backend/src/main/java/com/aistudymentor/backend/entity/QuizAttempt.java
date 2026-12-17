@@ -27,6 +27,13 @@ public class QuizAttempt {
     private QuizAttemptStatus status =
             QuizAttemptStatus.IN_PROGRESS;
 
+    @Column(name = "submission_key")
+    private UUID submissionKey;
+
+    public void setSubmissionKey(UUID submissionKey) {
+        this.submissionKey = submissionKey;
+    }
+
     @Column(name = "score")
     private Integer score;
 

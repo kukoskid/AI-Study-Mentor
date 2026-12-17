@@ -39,7 +39,7 @@ public class CourseService {
                 );
 
         Course course = new Course();
-        course.setTitle(request.title());
+        course.setTitle(request.title().trim());
         course.setDescription(request.description());
         course.setUser(user);
 
@@ -59,6 +59,17 @@ public class CourseService {
                 .stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    @Transactional
+    public CourseResponse update(UUID userId, UUID courseId, CreateCourseRequest request) {
+        Course course = courseRepository.findById(courseId)
+                .filter(item -> item.getUser().getId().equals(userId))
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND));
+        course.setTitle(request.title().trim());
+        course.setDescription(request.description());
+        return toResponse(course);
     }
 
     private CourseResponse toResponse(Course course) {

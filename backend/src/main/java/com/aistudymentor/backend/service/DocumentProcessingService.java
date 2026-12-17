@@ -135,6 +135,10 @@ public class DocumentProcessingService {
                         "Document not found"
                 ));
 
+        if ("text/plain".equals(document.getContentType())) {
+            throw new ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, "Delete the linked note instead");
+        }
         documentRepository.delete(document);
         documentRepository.flush();
     }
@@ -163,7 +167,7 @@ public class DocumentProcessingService {
         Document document = new Document();
         document.setCourse(course);
         document.setTitle(title);
-        document.setOriginalFilename(title + ".txt");
+        document.setOriginalFilename(title.substring(0, title.offsetByCodePoints(0, Math.min(251, title.codePointCount(0, title.length())))) + ".txt");
         document.setContentType("text/plain");
         document.setProcessingStatus(
                 DocumentProcessingStatus.PROCESSING

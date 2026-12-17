@@ -143,7 +143,9 @@ public class AgentOrchestratorService {
             );
         }
 
-        String question = "Објасни ја детално темата '"
+        String question = StudyLanguage.english()
+                ? "Explain the topic '" + topicName.trim() + "' from the course materials with a practical example."
+                : "Објасни ја детално темата '"
                 + topicName.trim()
                 + "' врз основа на материјалите од предметот. "
                 + "Вклучи ги главните концепти и практичен пример.";

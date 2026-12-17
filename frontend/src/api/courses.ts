@@ -1,4 +1,3 @@
-
 import { apiRequest } from './client'
 
 export type Course = {
@@ -17,9 +16,7 @@ export function getCourses(): Promise<Course[]> {
   return apiRequest<Course[]>('/courses')
 }
 
-export function createCourse(
-  data: CreateCourseRequest,
-): Promise<Course> {
+export function createCourse(data: CreateCourseRequest): Promise<Course> {
   return apiRequest<Course>('/courses', {
     method: 'POST',
     csrf: true,
@@ -27,3 +24,20 @@ export function createCourse(
   })
 }
 
+export function updateCourse(id: string, data: CreateCourseRequest) {
+  return apiRequest<Course>('/courses/' + id, {
+    method: 'PUT',
+    csrf: true,
+    body: JSON.stringify(data),
+  })
+}
+export type Progress = {
+  courseId: string
+  attempts: number
+  average: number
+  lastActivity: string
+  lastQuiz: string
+}
+export function getProgress() {
+  return apiRequest<Progress[]>('/dashboard')
+}

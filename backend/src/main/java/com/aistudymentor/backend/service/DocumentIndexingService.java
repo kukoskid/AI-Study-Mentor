@@ -18,6 +18,8 @@ public class DocumentIndexingService {
         this.embeddingService = embeddingService;
     }
 
+    // Publish a PDF only when all of its vectors have been stored.
+    @org.springframework.transaction.annotation.Transactional
     public IndexingResult indexPdf(
             UUID userId,
             UUID courseId,

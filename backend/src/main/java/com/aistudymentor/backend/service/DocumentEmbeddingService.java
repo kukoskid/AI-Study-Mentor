@@ -57,24 +57,15 @@ public class DocumentEmbeddingService {
                         documentId
                 );
 
-        int count = 0;
-
-        for (DocumentChunk chunk : chunks) {
-
-            // Генерирање embedding преку OpenAI.
-            float[] vector = embeddingService.embed(
-                    chunk.getContent()
-            );
-
-            // Зачувување на embedding во PostgreSQL pgvector.
-            embeddingRepository.saveEmbedding(
-                    chunk.getId(),
-                    vector
-            );
-
-            count++;
+        // Validate a whole batch before writing vectors in input order.
+        for (int start = 0; start < chunks.size(); start += 8) {
+            List<DocumentChunk> batch = chunks.subList(start, Math.min(start + 8, chunks.size()));
+            List<float[]> vectors = embeddingService.embedBatch(
+                    batch.stream().map(DocumentChunk::getContent).toList());
+            for (int i = 0; i < batch.size(); i++) {
+                embeddingRepository.saveEmbedding(batch.get(i).getId(), vectors.get(i));
+            }
         }
-
-        return count;
+        return chunks.size();
     }
 }

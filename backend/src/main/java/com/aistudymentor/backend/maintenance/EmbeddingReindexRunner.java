@@ -86,7 +86,7 @@ public class EmbeddingReindexRunner implements ApplicationRunner {
                 System.err.println(
                         "Failed to reindex chunk "
                                 + chunk.id() + ": "
-                                + e.getMessage()
+                                + e.getClass().getSimpleName()
                 );
             }
         }

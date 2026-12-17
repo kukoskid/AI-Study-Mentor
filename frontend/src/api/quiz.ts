@@ -27,7 +27,6 @@ export function generateQuiz(
   )
 }
 
-
 export function generatePdfQuiz(
   courseId: string,
   documentId: string,
@@ -68,27 +67,20 @@ export type QuizResultResponse = {
 export function submitQuiz(
   quizId: string,
   answers: QuizSubmitAnswer[],
+  submissionKey: string,
 ): Promise<QuizResultResponse> {
-  return apiRequest<QuizResultResponse>(
-    `/quizzes/${quizId}/submit`,
-    {
-      method: 'POST',
-      csrf: true,
-      body: JSON.stringify({ answers }),
-    },
-  )
+  return apiRequest<QuizResultResponse>(`/quizzes/${quizId}/submit`, {
+    method: 'POST',
+    csrf: true,
+    body: JSON.stringify({ answers, submissionKey }),
+  })
 }
 
-export function generateFinalQuiz(
-  courseId: string,
-): Promise<QuizResponse> {
-  return apiRequest<QuizResponse>(
-    `/courses/${courseId}/final-quiz`,
-    {
-      method: 'POST',
-      csrf: true,
-    },
-  )
+export function generateFinalQuiz(courseId: string): Promise<QuizResponse> {
+  return apiRequest<QuizResponse>(`/courses/${courseId}/final-quiz`, {
+    method: 'POST',
+    csrf: true,
+  })
 }
 
 export type QuizHistoryItem = {
@@ -101,14 +93,9 @@ export type QuizHistoryItem = {
   submittedAt: string
 }
 
-export function getQuizHistory(
-  courseId: string,
-): Promise<QuizHistoryItem[]> {
-  return apiRequest<QuizHistoryItem[]>(
-    `/courses/${courseId}/quiz-history`,
-  )
+export function getQuizHistory(courseId: string): Promise<QuizHistoryItem[]> {
+  return apiRequest<QuizHistoryItem[]>(`/courses/${courseId}/quiz-history`)
 }
-
 
 export type AiWeakConcept = {
   concept: string
@@ -156,10 +143,6 @@ export type QuizReviewResponse = {
   questions: QuizReviewedQuestion[]
 }
 
-export function getQuizReview(
-  attemptId: string,
-): Promise<QuizReviewResponse> {
-  return apiRequest<QuizReviewResponse>(
-    `/quiz-attempts/${attemptId}/review`,
-  )
+export function getQuizReview(attemptId: string): Promise<QuizReviewResponse> {
+  return apiRequest<QuizReviewResponse>(`/quiz-attempts/${attemptId}/review`)
 }

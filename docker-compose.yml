@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: ai_study_mentor
       POSTGRES_USER: mentor
-      POSTGRES_PASSWORD: mentor_dev_password
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
 
     ports:
       - "127.0.0.1:5433:5432"

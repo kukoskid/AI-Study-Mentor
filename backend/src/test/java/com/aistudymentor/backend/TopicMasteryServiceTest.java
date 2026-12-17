@@ -59,7 +59,7 @@ class TopicMasteryServiceTest {
         when(userRepository.findById(userId))
                 .thenReturn(Optional.of(user));
 
-        when(courseRepository.findById(courseId))
+        when(courseRepository.findLockedById(courseId))
                 .thenReturn(Optional.of(course));
 
         when(attemptRepository.findCourseHistory(
@@ -132,7 +132,7 @@ class TopicMasteryServiceTest {
         when(userRepository.findById(userId))
                 .thenReturn(Optional.of(user));
 
-        when(courseRepository.findById(courseId))
+        when(courseRepository.findLockedById(courseId))
                 .thenReturn(Optional.of(course));
 
         when(attemptRepository.findCourseHistory(
@@ -192,7 +192,7 @@ class TopicMasteryServiceTest {
         when(userRepository.findById(userId))
                 .thenReturn(Optional.of(user));
 
-        when(courseRepository.findById(courseId))
+        when(courseRepository.findLockedById(courseId))
                 .thenReturn(Optional.of(course));
 
         when(attemptRepository.findCourseHistory(
@@ -242,7 +242,7 @@ class TopicMasteryServiceTest {
         when(userRepository.findById(userId))
                 .thenReturn(Optional.of(user));
 
-        when(courseRepository.findById(courseId))
+        when(courseRepository.findLockedById(courseId))
                 .thenReturn(Optional.of(course));
 
         when(attemptRepository.findCourseHistory(

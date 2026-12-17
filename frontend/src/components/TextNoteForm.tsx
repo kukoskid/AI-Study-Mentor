@@ -1,109 +1,60 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { createMaterial } from '../api/materials'
-
-type TextNoteFormProps = {
-  courseId: string
-  onSaved: () => Promise<void>
-}
-
+import { createMaterial, type StudyMaterial } from '../api/materials'
+import { Busy, Failure } from './Shared'
 export default function TextNoteForm({
   courseId,
   onSaved,
-}: TextNoteFormProps) {
+  locked,
+}: {
+  courseId: string
+  onSaved: (n: StudyMaterial) => void
+  locked: boolean
+}) {
   const { t } = useTranslation()
-
-  const [title, setTitle] = useState('')
-  const [content, setContent] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState(false)
-  const [success, setSuccess] = useState(false)
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-
-    const trimmedTitle = title.trim()
-    const trimmedContent = content.trim()
-
-    if (!trimmedTitle || !trimmedContent || saving) return
-
-    setSaving(true)
-    setError(false)
-    setSuccess(false)
-
+  const [busy, setBusy] = useState(false)
+  const [error, fail] = useState<unknown>()
+  async function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = e.currentTarget
+    const data = new FormData(form)
+    setBusy(true)
+    fail(null)
     try {
-      await createMaterial(courseId, trimmedTitle, trimmedContent)
-
-      setTitle('')
-      setContent('')
-      setSuccess(true)
-
-      await onSaved()
-    } catch {
-      setError(true)
+      const note = await createMaterial(
+        courseId,
+        String(data.get('title')).trim(),
+        String(data.get('content')).trim(),
+      )
+      onSaved(note)
+      form.reset()
+    } catch (err) {
+      fail(err)
     } finally {
-      setSaving(false)
+      setBusy(false)
     }
   }
-
   return (
-    <section className="course-detail-panel">
-      <h2>{t('addTextNote')}</h2>
-
-      <p className="course-detail-description">
-        {t('addTextNoteDescription')}
-      </p>
-
-      <form className="text-note-form" onSubmit={handleSubmit}>
-        <label htmlFor="note-title">
-          {t('noteTitle')}
-        </label>
-
-        <input
-          id="note-title"
-          type="text"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          placeholder={t('noteTitlePlaceholder')}
-          maxLength={255}
-          disabled={saving}
-          required
-        />
-
-        <label htmlFor="note-content">
-          {t('noteContent')}
-        </label>
-
+    <form className="card stack" onSubmit={save}>
+      <h3>{t('addTextNote')}</h3>
+      <label>
+        {t('noteTitle')}
+        <input required maxLength={255} name="title" disabled={busy} />
+      </label>
+      <label>
+        {t('noteContent')}
         <textarea
-          id="note-content"
-          value={content}
-          onChange={(event) => setContent(event.target.value)}
-          placeholder={t('noteContentPlaceholder')}
-          rows={8}
-          disabled={saving}
           required
+          rows={8}
+          maxLength={50000}
+          name="content"
+          disabled={busy}
         />
-
-        {error && (
-          <p className="dashboard-error" role="alert">
-            {t('noteSaveError')}
-          </p>
-        )}
-
-        {success && (
-          <p className="pdf-success" role="status">
-            {t('noteSaved')}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          className="primary-button"
-          disabled={saving || !title.trim() || !content.trim()}
-        >
-          {saving ? t('savingNote') : t('saveNote')}
-        </button>
-      </form>
-    </section>
+      </label>
+      {!!error && <Failure error={error} />}
+      <button disabled={busy || locked}>
+        {busy ? <Busy label="savingNote" /> : t('saveNote')}
+      </button>
+    </form>
   )
 }

@@ -9,7 +9,7 @@ public record CreateCourseRequest(
         @Size(max = 200, message = "Title must not exceed 200 characters")
         String title,
 
-        String description
+        @jakarta.validation.constraints.Size(max = 2000) String description
 
 ) {
 }

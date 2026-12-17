@@ -20,6 +20,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -272,5 +274,40 @@ class CourseIntegrationTest {
                                 }
                                 """))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Autowired
+    private com.aistudymentor.backend.repository.CourseRepository courses;
+
+    @Test
+    void cannotEditAnotherStudentsCourseOrBypassCsrf() throws Exception {
+        var owner = loginAndGetAccessToken(studentOneEmail);
+        createCourse(owner, "Original", "Notes");
+        var id = courses.findByUserId(userRepository.findByEmail(studentOneEmail).orElseThrow().getId())
+                .getFirst().getId();
+        var path = "/api/courses/" + id;
+        var body = """
+                {"title":"Revised"}
+                """;
+        var foreign = new Cookie("access_token", loginAndGetAccessToken(studentTwoEmail));
+        var mine = new Cookie("access_token", owner);
+        mockMvc.perform(put(path).cookie(foreign).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(put(path).cookie(mine).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        assertEquals("Original", courses.findById(id).orElseThrow().getTitle());
+        mockMvc.perform(put(path).cookie(mine).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Revised"));
+    }
+
+    @Test
+    void duplicateRegistrationIsSafeConflict() throws Exception {
+        mockMvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"fullName":"Test","email":"%s","password":"%s"}
+                        """.formatted(studentOneEmail, PASSWORD)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.stackTrace").doesNotExist());
     }
 }

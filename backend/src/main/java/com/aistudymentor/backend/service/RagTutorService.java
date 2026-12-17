@@ -54,7 +54,7 @@ public class RagTutorService {
             String question,
             List<OpenAiRagService.ConversationTurn> history
     ) {
-        if (question == null || question.isBlank()) {
+        if (question == null || question.length() > 2000 || question.isBlank()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Question cannot be empty"
