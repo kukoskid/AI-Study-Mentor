@@ -1,0 +1,100 @@
+import { useState } from 'react'
+import { generateQuiz, type QuizResponse } from '../api/quiz'
+
+type QuizPanelProps = {
+  courseId: string
+  materialId: string
+}
+
+export default function QuizPanel({
+  courseId,
+  materialId,
+}: QuizPanelProps) {
+  const [quiz, setQuiz] = useState<QuizResponse | null>(null)
+  const [answers, setAnswers] = useState<Record<string, number>>({})
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function handleGenerate() {
+    setLoading(true)
+    setError(null)
+    setQuiz(null)
+    setAnswers({})
+
+    try {
+      const result = await generateQuiz(courseId, materialId)
+      setQuiz(result)
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Не успеа генерирањето на квизот.',
+      )
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <section className="quiz-panel">
+      <button
+        type="button"
+        onClick={handleGenerate}
+        disabled={loading}
+      >
+        {loading ? 'Се генерира квиз...' : 'Генерирај квиз'}
+      </button>
+
+      {error && <p role="alert">{error}</p>}
+
+      {quiz && (
+        <div>
+          <h3>Квиз: {quiz.title}</h3>
+
+          {quiz.questions.map((question, questionIndex) => (
+            <fieldset
+              key={question.questionId}
+              className="quiz-question"
+            >
+              <legend>
+                {questionIndex + 1}. {question.question}
+              </legend>
+
+              {question.options.map((option, optionIndex) => (
+                <label
+                  key={`${question.questionId}-${optionIndex}`}
+                  style={{ display: 'block', marginTop: '8px' }}
+                >
+                  <input
+                    type="radio"
+                    name={`question-${question.questionId}`}
+                    checked={
+                      answers[question.questionId] === optionIndex
+                    }
+                    onChange={() =>
+                      setAnswers((previous) => ({
+                        ...previous,
+                        [question.questionId]: optionIndex,
+                      }))
+                    }
+                  />
+
+                  {' '}{option}
+                </label>
+              ))}
+            </fieldset>
+          ))}
+
+          <p>
+            Одговорени прашања:{' '}
+            {Object.keys(answers).length}/{quiz.questions.length}
+          </p>
+
+          <p>
+            Оценувањето ќе биде достапно во следниот чекор.
+          </p>
+        </div>
+      )}
+    </section>
+  )
+}

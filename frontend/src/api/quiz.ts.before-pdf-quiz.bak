@@ -1,0 +1,28 @@
+import { apiRequest } from './client'
+
+export type QuizQuestion = {
+  questionId: string
+  question: string
+  options: string[]
+}
+
+export type QuizResponse = {
+  quizId: string
+  materialId: string
+  courseId: string
+  title: string
+  questions: QuizQuestion[]
+}
+
+export function generateQuiz(
+  courseId: string,
+  materialId: string,
+): Promise<QuizResponse> {
+  return apiRequest<QuizResponse>(
+    `/courses/${courseId}/materials/${materialId}/quiz`,
+    {
+      method: 'POST',
+      csrf: true,
+    },
+  )
+}

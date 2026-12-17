@@ -1,0 +1,176 @@
+
+package com.aistudymentor.backend.service;
+
+import com.aistudymentor.backend.dto.quiz.QuizQuestionResponse;
+import com.aistudymentor.backend.dto.quiz.QuizResponse;
+import com.aistudymentor.backend.dto.quiz.QuizPublicQuestionResponse;
+import com.aistudymentor.backend.entity.Course;
+import com.aistudymentor.backend.entity.Quiz;
+import com.aistudymentor.backend.entity.Question;
+import com.aistudymentor.backend.repository.QuizRepository;
+import com.aistudymentor.backend.repository.QuestionRepository;
+import com.aistudymentor.backend.entity.StudyMaterial;
+import com.aistudymentor.backend.repository.CourseRepository;
+import com.aistudymentor.backend.repository.StudyMaterialRepository;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class QuizService {
+
+    private final CourseRepository courseRepository;
+    private final StudyMaterialRepository materialRepository;
+    private final OpenAiQuizService openAiQuizService;
+    private final TransactionTemplate transactionTemplate;
+    private final QuizRepository quizRepository;
+    private final QuestionRepository questionRepository;
+    private final TransactionTemplate writeTransactionTemplate;
+
+    public QuizService(
+            CourseRepository courseRepository,
+            StudyMaterialRepository materialRepository,
+            OpenAiQuizService openAiQuizService,
+            QuizRepository quizRepository,
+            QuestionRepository questionRepository,
+            PlatformTransactionManager transactionManager
+    ) {
+        this.courseRepository = courseRepository;
+        this.materialRepository = materialRepository;
+        this.openAiQuizService = openAiQuizService;
+        this.quizRepository = quizRepository;
+        this.questionRepository = questionRepository;
+        this.writeTransactionTemplate =
+                new TransactionTemplate(transactionManager);
+
+        this.transactionTemplate =
+                new TransactionTemplate(transactionManager);
+
+        this.transactionTemplate.setReadOnly(true);
+    }
+
+    public QuizResponse generateQuiz(
+            UUID userId,
+            UUID courseId,
+            UUID materialId
+    ) {
+        MaterialData material = transactionTemplate.execute(
+                status -> loadAuthorizedMaterial(
+                        userId,
+                        courseId,
+                        materialId
+                )
+        );
+
+        if (material == null) {
+            throw notFound();
+        }
+
+        List<QuizQuestionResponse> questions =
+                openAiQuizService.generateQuiz(
+                        material.title(),
+                        material.content()
+                );
+
+        QuizResponse response = writeTransactionTemplate.execute(status -> {
+            // Recheck ownership inside the write transaction.
+            loadAuthorizedMaterial(userId, courseId, materialId);
+
+            StudyMaterial studyMaterial = materialRepository
+                    .findById(materialId)
+                    .orElseThrow(this::notFound);
+
+            Quiz quiz = new Quiz();
+            quiz.setMaterial(studyMaterial);
+            quiz.setTitle(material.title());
+
+            quizRepository.save(quiz);
+
+            for (int i = 0; i < questions.size(); i++) {
+                QuizQuestionResponse generated = questions.get(i);
+
+                Question question = new Question();
+                question.setQuiz(quiz);
+                question.setQuestionIndex(i);
+                question.setQuestionText(generated.question());
+                question.setOptions(generated.options());
+                question.setCorrectAnswerIndex(
+                        generated.correctAnswerIndex()
+                );
+                question.setExplanation(generated.explanation());
+
+                questionRepository.save(question);
+            }
+
+            List<QuizPublicQuestionResponse> publicQuestions =
+                    questionRepository
+                            .findByQuizIdOrderByQuestionIndexAsc(quiz.getId())
+                            .stream()
+                            .map(question -> new QuizPublicQuestionResponse(
+                                    question.getId(),
+                                    question.getQuestionText(),
+                                    List.copyOf(question.getOptions())
+                            ))
+                            .toList();
+
+            return new QuizResponse(
+                    quiz.getId(),
+                    materialId,
+                    courseId,
+                    material.title(),
+                    publicQuestions
+            );
+        });
+
+        if (response == null) {
+            throw new IllegalStateException("Quiz transaction returned null");
+        }
+
+        return response;
+    }
+
+    private MaterialData loadAuthorizedMaterial(
+            UUID userId,
+            UUID courseId,
+            UUID materialId
+    ) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(this::notFound);
+
+        if (!course.getUser().getId().equals(userId)) {
+            throw notFound();
+        }
+
+        StudyMaterial material =
+                materialRepository.findById(materialId)
+                        .orElseThrow(this::notFound);
+
+        if (!material.getCourse().getId().equals(courseId)) {
+            throw notFound();
+        }
+
+        return new MaterialData(
+                material.getTitle(),
+                material.getContent()
+        );
+    }
+
+    private ResponseStatusException notFound() {
+        return new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Material not found"
+        );
+    }
+
+    private record MaterialData(
+            String title,
+            String content
+    ) {
+    }
+}
